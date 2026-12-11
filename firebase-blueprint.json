@@ -1,0 +1,394 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated guest or staff profile storing isolated PII and role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Guest or staff display name",
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Verified account email",
+          "maxLength": 160
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL",
+          "maxLength": 500
+        },
+        "role": {
+          "type": "string",
+          "enum": ["guest", "staff"],
+          "description": "Application access role"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Profile creation timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt"]
+    },
+    "HotelTable": {
+      "title": "HotelTable",
+      "description": "Hotel dining table or guest suite configured for smart QR ordering.",
+      "type": "object",
+      "properties": {
+        "code": {
+          "type": "string",
+          "description": "Short table or suite identifier code",
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "description": "Human-readable table or suite label",
+          "maxLength": 80
+        },
+        "zone": {
+          "type": "string",
+          "enum": ["Courtyard", "Terrace", "Conservatory", "In-Suite", "Poolside"],
+          "description": "Hotel dining or room wing"
+        },
+        "seats": {
+          "type": "number",
+          "description": "Seating capacity"
+        },
+        "isActive": {
+          "type": "boolean",
+          "description": "Whether QR ordering is active for this table"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp"
+        }
+      },
+      "required": ["code", "label", "zone", "seats", "isActive", "updatedAt"]
+    },
+    "MenuItem": {
+      "title": "MenuItem",
+      "description": "Curated hotel dining or in-room menu dish.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Dish title",
+          "maxLength": 100
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Starters",
+            "Mains",
+            "Artisan Grill",
+            "Desserts",
+            "Beverages",
+            "In-Room Breakfast"
+          ],
+          "description": "Menu course category"
+        },
+        "description": {
+          "type": "string",
+          "description": "Culinary notes and provenance",
+          "maxLength": 320
+        },
+        "price": {
+          "type": "number",
+          "description": "Unit price in USD"
+        },
+        "prepMinutes": {
+          "type": "number",
+          "description": "Estimated kitchen preparation time in minutes"
+        },
+        "dietaryTags": {
+          "type": "array",
+          "description": "Bounded list of up to 4 dietary labels"
+        },
+        "imagePath": {
+          "type": "string",
+          "description": "Local image path or empty string for typographic card",
+          "maxLength": 300
+        },
+        "isFeatured": {
+          "type": "boolean",
+          "description": "Chef signature highlight flag"
+        },
+        "isPublished": {
+          "type": "boolean",
+          "description": "Visible on public QR menu"
+        },
+        "isAvailable": {
+          "type": "boolean",
+          "description": "Currently in stock in kitchen"
+        },
+        "avgRating": {
+          "type": "number",
+          "description": "Average guest dish rating"
+        },
+        "ratingCount": {
+          "type": "number",
+          "description": "Total number of guest ratings"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last modification timestamp"
+        }
+      },
+      "required": [
+        "name",
+        "category",
+        "description",
+        "price",
+        "prepMinutes",
+        "dietaryTags",
+        "imagePath",
+        "isFeatured",
+        "isPublished",
+        "isAvailable",
+        "avgRating",
+        "ratingCount",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Guest table or suite food order and itemized live bill.",
+      "type": "object",
+      "properties": {
+        "guestId": {
+          "type": "string",
+          "description": "Ordering guest Firebase UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "description": "First name or dining party label",
+          "maxLength": 80
+        },
+        "tableCode": {
+          "type": "string",
+          "description": "Table or suite QR code",
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "tableLabel": {
+          "type": "string",
+          "description": "Human-readable table or suite label",
+          "maxLength": 80
+        },
+        "items": {
+          "type": "array",
+          "description": "Bounded array (1 to 20) of ordered dish maps"
+        },
+        "specialInstructions": {
+          "type": "string",
+          "description": "Allergy or kitchen preparation note",
+          "maxLength": 240
+        },
+        "subtotal": {
+          "type": "number",
+          "description": "Pre-tax dish subtotal"
+        },
+        "serviceCharge": {
+          "type": "number",
+          "description": "Hospitality service charge (10%)"
+        },
+        "taxAmount": {
+          "type": "number",
+          "description": "Applicable dining tax (8%)"
+        },
+        "tipAmount": {
+          "type": "number",
+          "description": "Optional guest gratuity"
+        },
+        "totalAmount": {
+          "type": "number",
+          "description": "Grand total payable"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "preparing", "served", "cancelled"],
+          "description": "Kitchen fulfillment state"
+        },
+        "paymentStatus": {
+          "type": "string",
+          "enum": ["unpaid", "paid"],
+          "description": "Bill settlement status"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["unpaid", "card", "room_charge", "upi"],
+          "description": "Chosen settlement method"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Order submission timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Latest status or bill update timestamp"
+        }
+      },
+      "required": [
+        "guestId",
+        "guestName",
+        "tableCode",
+        "tableLabel",
+        "items",
+        "specialInstructions",
+        "subtotal",
+        "serviceCharge",
+        "taxAmount",
+        "tipAmount",
+        "totalAmount",
+        "status",
+        "paymentStatus",
+        "paymentMethod",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "GuestRating": {
+      "title": "GuestRating",
+      "description": "Verified dining review and multi-criteria rating linked to an order.",
+      "type": "object",
+      "properties": {
+        "guestId": {
+          "type": "string",
+          "description": "Reviewer Firebase UID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "guestName": {
+          "type": "string",
+          "description": "Reviewer display name",
+          "maxLength": 80
+        },
+        "tableCode": {
+          "type": "string",
+          "description": "Table or suite code where dining occurred",
+          "maxLength": 24,
+          "pattern": "^[A-Z0-9\\-]+$"
+        },
+        "orderId": {
+          "type": "string",
+          "description": "Associated order document ID",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "foodScore": {
+          "type": "number",
+          "description": "Culinary quality rating (1-5)"
+        },
+        "serviceScore": {
+          "type": "number",
+          "description": "Service promptness rating (1-5)"
+        },
+        "ambianceScore": {
+          "type": "number",
+          "description": "Atmosphere rating (1-5)"
+        },
+        "overallScore": {
+          "type": "number",
+          "description": "Overall experience rating (1-5)"
+        },
+        "favoriteDish": {
+          "type": "string",
+          "description": "Highlighted dish name",
+          "maxLength": 100
+        },
+        "comment": {
+          "type": "string",
+          "description": "Written guest feedback",
+          "maxLength": 500
+        },
+        "isPublic": {
+          "type": "boolean",
+          "description": "Whether review is published to guest ratings feed"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Review submission timestamp"
+        }
+      },
+      "required": [
+        "guestId",
+        "guestName",
+        "tableCode",
+        "orderId",
+        "foodScore",
+        "serviceScore",
+        "ambianceScore",
+        "overallScore",
+        "favoriteDish",
+        "comment",
+        "isPublic",
+        "createdAt"
+      ]
+    },
+    "AdminRecord": {
+      "title": "AdminRecord",
+      "description": "Hotel staff / manager RBAC grant document.",
+      "type": "object",
+      "properties": {
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 160
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["email", "role", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user profiles isolated per authenticated UID."
+    },
+    "/tables/{tableId}": {
+      "schema": { "$ref": "#/entities/HotelTable" },
+      "description": "Active hotel tables and suites for smart QR code linking."
+    },
+    "/menuItems/{itemId}": {
+      "schema": { "$ref": "#/entities/MenuItem" },
+      "description": "Published hotel dining menu catalog."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Guest dining orders and live itemized bills."
+    },
+    "/ratings/{ratingId}": {
+      "schema": { "$ref": "#/entities/GuestRating" },
+      "description": "Verified guest dining ratings linked to existing orders."
+    },
+    "/admins/{adminId}": {
+      "schema": { "$ref": "#/entities/AdminRecord" },
+      "description": "RBAC admin registry for hotel kitchen and management."
+    }
+  }
+}

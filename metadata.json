@@ -1,0 +1,6 @@
+{
+  "name": "Maison Aurelia — Smart QR Hotel Dining",
+  "description": "Smart QR table and in-suite ordering system for Maison Aurelia with curated menu, live itemized billing, kitchen desk, and verified guest ratings.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

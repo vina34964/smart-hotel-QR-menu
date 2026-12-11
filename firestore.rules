@@ -1,0 +1,308 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global Safety Net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // =========================================================================
+    // Global Hardened Primitives
+    // =========================================================================
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'vinayakkapse1627@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidTableCode(code) {
+      return code is string && code.size() >= 2 && code.size() <= 24 && code.matches('^[A-Z0-9\\-]+$');
+    }
+
+    // =========================================================================
+    // Validation Blueprints (Anti-Update-Gap)
+    // =========================================================================
+    function isValidUserProfile(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt']) &&
+        data.keys().hasOnly(['uid', 'displayName', 'email', 'photoURL', 'role', 'createdAt']) &&
+        isValidId(data.uid) &&
+        data.uid == request.auth.uid &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100 &&
+        data.email is string && data.email.size() >= 3 && data.email.size() <= 160 &&
+        (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+        data.role in ['guest', 'staff'] &&
+        data.createdAt is timestamp;
+    }
+
+    function isValidHotelTable(data) {
+      return data.keys().hasAll(['code', 'label', 'zone', 'seats', 'isActive', 'updatedAt']) &&
+        data.keys().hasOnly(['code', 'label', 'zone', 'seats', 'isActive', 'updatedAt']) &&
+        isValidTableCode(data.code) &&
+        data.label is string && data.label.size() >= 2 && data.label.size() <= 80 &&
+        data.zone in ['Courtyard', 'Terrace', 'Conservatory', 'In-Suite', 'Poolside'] &&
+        data.seats is number && data.seats >= 1 && data.seats <= 24 &&
+        data.isActive is bool &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidMenuItem(data) {
+      return data.keys().hasAll([
+          'name', 'category', 'description', 'price', 'prepMinutes',
+          'dietaryTags', 'imagePath', 'isFeatured', 'isPublished',
+          'isAvailable', 'avgRating', 'ratingCount', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'name', 'category', 'description', 'price', 'prepMinutes',
+          'dietaryTags', 'imagePath', 'isFeatured', 'isPublished',
+          'isAvailable', 'avgRating', 'ratingCount', 'updatedAt'
+        ]) &&
+        data.name is string && data.name.size() >= 2 && data.name.size() <= 100 &&
+        data.category in ['Starters', 'Mains', 'Artisan Grill', 'Desserts', 'Beverages', 'In-Room Breakfast'] &&
+        data.description is string && data.description.size() >= 5 && data.description.size() <= 320 &&
+        data.price is number && data.price > 0 && data.price <= 50000 &&
+        data.prepMinutes is number && data.prepMinutes >= 1 && data.prepMinutes <= 180 &&
+        data.dietaryTags is list && data.dietaryTags.size() <= 4 &&
+        (data.dietaryTags.size() == 0 || (data.dietaryTags[0] is string && data.dietaryTags[0].size() <= 32)) &&
+        data.imagePath is string && data.imagePath.size() <= 300 &&
+        data.isFeatured is bool &&
+        data.isPublished is bool &&
+        data.isAvailable is bool &&
+        data.avgRating is number && data.avgRating >= 0 && data.avgRating <= 5 &&
+        data.ratingCount is number && data.ratingCount >= 0 &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidOrderItem(item) {
+      return item is map &&
+        item.keys().hasAll(['itemId', 'name', 'price', 'quantity']) &&
+        item.keys().hasOnly(['itemId', 'name', 'price', 'quantity', 'note']) &&
+        isValidId(item.itemId) &&
+        item.name is string && item.name.size() >= 1 && item.name.size() <= 100 &&
+        item.price is number && item.price > 0 && item.price <= 50000 &&
+        item.quantity is number && item.quantity >= 1 && item.quantity <= 25 &&
+        (!('note' in item) || (item.note is string && item.note.size() <= 140));
+    }
+
+    function isValidOrder(data) {
+      return data.keys().hasAll([
+          'guestId', 'guestName', 'tableCode', 'tableLabel', 'items',
+          'specialInstructions', 'subtotal', 'serviceCharge', 'taxAmount',
+          'tipAmount', 'totalAmount', 'status', 'paymentStatus',
+          'paymentMethod', 'createdAt', 'updatedAt'
+        ]) &&
+        data.keys().hasOnly([
+          'guestId', 'guestName', 'tableCode', 'tableLabel', 'items',
+          'specialInstructions', 'subtotal', 'serviceCharge', 'taxAmount',
+          'tipAmount', 'totalAmount', 'status', 'paymentStatus',
+          'paymentMethod', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidId(data.guestId) &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 80 &&
+        isValidTableCode(data.tableCode) &&
+        data.tableLabel is string && data.tableLabel.size() >= 2 && data.tableLabel.size() <= 80 &&
+        data.items is list && data.items.size() >= 1 && data.items.size() <= 20 &&
+        isValidOrderItem(data.items[0]) &&
+        data.specialInstructions is string && data.specialInstructions.size() <= 240 &&
+        data.subtotal is number && data.subtotal > 0 && data.subtotal <= 500000 &&
+        data.serviceCharge is number && data.serviceCharge >= 0 && data.serviceCharge <= 100000 &&
+        data.taxAmount is number && data.taxAmount >= 0 && data.taxAmount <= 100000 &&
+        data.tipAmount is number && data.tipAmount >= 0 && data.tipAmount <= 50000 &&
+        data.totalAmount is number && data.totalAmount > 0 && data.totalAmount <= 750000 &&
+        data.status in ['pending', 'preparing', 'served', 'cancelled'] &&
+        data.paymentStatus in ['unpaid', 'paid'] &&
+        data.paymentMethod in ['unpaid', 'card', 'room_charge', 'upi'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidGuestRating(data) {
+      return data.keys().hasAll([
+          'guestId', 'guestName', 'tableCode', 'orderId',
+          'foodScore', 'serviceScore', 'ambianceScore', 'overallScore',
+          'favoriteDish', 'comment', 'isPublic', 'createdAt'
+        ]) &&
+        data.keys().hasOnly([
+          'guestId', 'guestName', 'tableCode', 'orderId',
+          'foodScore', 'serviceScore', 'ambianceScore', 'overallScore',
+          'favoriteDish', 'comment', 'isPublic', 'createdAt'
+        ]) &&
+        isValidId(data.guestId) &&
+        data.guestName is string && data.guestName.size() >= 1 && data.guestName.size() <= 80 &&
+        isValidTableCode(data.tableCode) &&
+        isValidId(data.orderId) &&
+        data.foodScore is number && data.foodScore >= 1 && data.foodScore <= 5 &&
+        data.serviceScore is number && data.serviceScore >= 1 && data.serviceScore <= 5 &&
+        data.ambianceScore is number && data.ambianceScore >= 1 && data.ambianceScore <= 5 &&
+        data.overallScore is number && data.overallScore >= 1 && data.overallScore <= 5 &&
+        data.favoriteDish is string && data.favoriteDish.size() <= 100 &&
+        data.comment is string && data.comment.size() <= 500 &&
+        data.isPublic is bool &&
+        data.createdAt is timestamp;
+    }
+
+    // =========================================================================
+    // Collection Rules
+    // =========================================================================
+
+    // Users: Isolated PII
+    match /users/{userId} {
+      allow get: if isValidId(userId) && (isOwner(userId) || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isValidId(userId) && isVerifiedUser() && isOwner(userId) &&
+        isValidUserProfile(incoming()) &&
+        incoming().role == 'guest' &&
+        incoming().createdAt == request.time;
+      allow update: if isValidId(userId) && isVerifiedUser() && isValidUserProfile(incoming()) && (
+        isAdmin() || (
+          isOwner(userId) &&
+          incoming().uid == existing().uid &&
+          incoming().role == existing().role &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'photoURL'])
+        )
+      );
+      allow delete: if isValidId(userId) && isAdmin();
+    }
+
+    // Admins RBAC
+    match /admins/{adminId} {
+      allow get: if isValidId(adminId) && (isOwner(adminId) || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isValidId(adminId) && isAdmin();
+    }
+
+    // Hotel Tables / Suites (Public read for QR deep-link lookup, admin write)
+    match /tables/{tableId} {
+      allow get: if isValidId(tableId) && (existing().isActive == true || isAdmin());
+      allow list: if existing().isActive == true || isAdmin();
+      allow create: if isValidId(tableId) && isAdmin() && isValidHotelTable(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(tableId) && isAdmin() && isValidHotelTable(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(tableId) && isAdmin();
+    }
+
+    // Menu Items (Public read for published menu, admin write)
+    match /menuItems/{itemId} {
+      allow get: if isValidId(itemId) && (existing().isPublished == true || isAdmin());
+      allow list: if existing().isPublished == true || isAdmin();
+      allow create: if isValidId(itemId) && isAdmin() && isValidMenuItem(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(itemId) && isAdmin() && isValidMenuItem(incoming()) &&
+        incoming().updatedAt == request.time;
+      allow delete: if isValidId(itemId) && isAdmin();
+    }
+
+    // Orders & Live Bills
+    match /orders/{orderId} {
+      allow get: if isValidId(orderId) && isVerifiedUser() && (
+        existing().guestId == request.auth.uid || isAdmin()
+      );
+      allow list: if isVerifiedUser() && (
+        existing().guestId == request.auth.uid || isAdmin()
+      );
+      allow create: if isValidId(orderId) && isVerifiedUser() &&
+        isValidOrder(incoming()) &&
+        incoming().guestId == request.auth.uid &&
+        incoming().status == 'pending' &&
+        incoming().paymentStatus == 'unpaid' &&
+        incoming().paymentMethod == 'unpaid' &&
+        incoming().tipAmount == 0 &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isValidId(orderId) && isVerifiedUser() &&
+        isValidOrder(incoming()) &&
+        incoming().guestId == existing().guestId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time && (
+          // Tier 1: Hotel Admin / Kitchen Staff
+          (
+            isAdmin() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'paymentStatus', 'paymentMethod', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2 Action A: Guest settles an unpaid, non-cancelled bill
+          (
+            existing().guestId == request.auth.uid &&
+            existing().paymentStatus == 'unpaid' &&
+            existing().status != 'cancelled' &&
+            incoming().paymentStatus == 'paid' &&
+            incoming().paymentMethod in ['card', 'room_charge', 'upi'] &&
+            incoming().tipAmount >= 0 && incoming().tipAmount <= 50000 &&
+            incoming().totalAmount >= (existing().subtotal + existing().serviceCharge + existing().taxAmount + incoming().tipAmount) - 0.02 &&
+            incoming().totalAmount <= (existing().subtotal + existing().serviceCharge + existing().taxAmount + incoming().tipAmount) + 0.02 &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'paymentStatus', 'paymentMethod', 'tipAmount', 'totalAmount', 'updatedAt'
+            ])
+          ) ||
+          // Tier 2 Action B: Guest cancels a pending unpaid order
+          (
+            existing().guestId == request.auth.uid &&
+            existing().status == 'pending' &&
+            existing().paymentStatus == 'unpaid' &&
+            incoming().status == 'cancelled' &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status', 'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isValidId(orderId) && isAdmin();
+    }
+
+    // Verified Guest Ratings
+    match /ratings/{ratingId} {
+      allow get: if isValidId(ratingId) && (
+        existing().isPublic == true ||
+        (isVerifiedUser() && existing().guestId == request.auth.uid) ||
+        isAdmin()
+      );
+      allow list: if existing().isPublic == true ||
+        (isVerifiedUser() && existing().guestId == request.auth.uid) ||
+        isAdmin();
+
+      allow create: if isValidId(ratingId) && isVerifiedUser() &&
+        isValidGuestRating(incoming()) &&
+        incoming().guestId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        exists(/databases/$(database)/documents/orders/$(incoming().orderId)) &&
+        get(/databases/$(database)/documents/orders/$(incoming().orderId)).data.guestId == request.auth.uid;
+
+      allow update: if isValidId(ratingId) && isAdmin() && isValidGuestRating(incoming()) &&
+        incoming().guestId == existing().guestId &&
+        incoming().orderId == existing().orderId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['isPublic']);
+
+      allow delete: if isValidId(ratingId) && isAdmin();
+    }
+  }
+}
